@@ -21,6 +21,10 @@ interface Suggestion {
   categoryIcon?: string | null;
 }
 
+// Only these recurring categories are remembered and suggested.
+// ponytail: matched by name, so renaming one stops its suggestions; add a Category flag if that matters
+const SUGGESTED_CATEGORIES = ["Rent & Housing", "Health & Fitness", "Transport", "Subscriptions"];
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -51,7 +55,9 @@ export function AddExpenseDialog({ open, onOpenChange, onSaved, month, year, cat
     if (!open || isEdit) return;
     fetch("/api/expenses")
       .then((r) => r.json())
-      .then(setAllPastExpenses);
+      .then((all: ExpenseDTO[]) =>
+        setAllPastExpenses(all.filter((e) => SUGGESTED_CATEGORIES.includes(e.category.name)))
+      );
   }, [open, isEdit]);
 
   useEffect(() => {
@@ -107,7 +113,14 @@ export function AddExpenseDialog({ open, onOpenChange, onSaved, month, year, cat
 
   function handleLabelChange(val: string) {
     setLabel(val);
-    computeSuggestions(val);
+    const picked = categories.find((c) => c.id === categoryId);
+    // An empty input clears suggestions
+    computeSuggestions(picked && !SUGGESTED_CATEGORIES.includes(picked.name) ? "" : val);
+  }
+
+  function handleCategoryChange(id: string) {
+    setCategoryId(id);
+    computeSuggestions("");
   }
 
   function handleLabelKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -238,7 +251,7 @@ export function AddExpenseDialog({ open, onOpenChange, onSaved, month, year, cat
 
           <div className="flex flex-col gap-1.5">
             <Label>Category</Label>
-            <Select value={categoryId} onValueChange={setCategoryId}>
+            <Select value={categoryId} onValueChange={handleCategoryChange}>
               <SelectTrigger>
                 <SelectValue placeholder="Select a category">
                   {selectedCategory && (
